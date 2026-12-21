@@ -1,0 +1,14 @@
+rules_version = '2';
+// COACH : seuls ton compte et le compte de synchronisation peuvent lire ou écrire.
+// Remplacer les deux identifiants (Console Firebase → Authentication → Utilisateurs → colonne « UID utilisateur »).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function autorise() {
+      return request.auth != null
+        && request.auth.uid in ['UID_DE_SEB', 'UID_DU_COMPTE_SYNCHRO'];
+    }
+    match /{document=**} {
+      allow read, write: if autorise();
+    }
+  }
+}
