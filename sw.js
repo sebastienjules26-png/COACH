@@ -1,4 +1,4 @@
-const VERSION='coach-v1';
+const VERSION = 'coach-v2';
 const CACHE=VERSION+'-'+self.registration.scope;
 const SHELL=['./','./index.html','./app.js','./install.js','./firebase-config.js','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./icons/apple-touch-icon.png'];
 const LIBS=[
