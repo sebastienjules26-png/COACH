@@ -171,13 +171,15 @@ function renderAccueil() {
  $('#a-hrv').innerHTML = `<span class="lbl">VFC cette nuit</span>${last ? `<div style="margin-top:10px"><span class="big">${num(last.v, 0)}</span><span class="unit">ms</span></div><p class="note" style="margin-top:6px">Moy. 7 nuits : <b style="color:var(--ink)">${num(last.v2, 0)} ms</b></p><div class="chart" id="c-hrv-mini" style="min-height:44px;margin-top:8px"></div>` : S.hrv ? `<p class="err">${esc('Pas encore de mesure.')}</p>` : '<div class="skel" style="margin-top:12px"></div>'}`;
  if (last) lineChart($('#c-hrv-mini'), hv.slice(-14), {h: 44, noAxis: true, aria: 'VFC des 14 dernières nuits', tip: (r) => `${r.l} : ${num(r.v, 0)} ms`});
  // prochain objectif
- const nx = nextCross();
+ const nx = nextCourse() || nextCross();
  $('#a-next').innerHTML = `<span class="lbl">Prochain objectif</span>${nx ? `<div style="margin-top:10px"><span class="big" style="color:var(--lime)">J-${nx.j}</span></div><p class="note" style="margin-top:6px"><b style="color:var(--ink)">${esc(nx.nom)}</b><br>${esc(fmtD(nx.date, {day: 'numeric', month: 'long'}))}</p>` : S.obj ? '<p class="note">Aucun objectif daté.</p>' : '<div class="skel" style="margin-top:12px"></div>'}`;
  // dernière séance
  const la = (S.acts || [])[0];
  $('#a-last').innerHTML = la ? `<div class="row" style="margin:6px 2px 10px"><h2>Dernière séance</h2><a href="#seances" class="mut small">Tout voir</a></div>${actCard(la)}` : '';
  fillThumbs($('#a-last'));
 }
+const nextCourse = () => (S.obj?.courses || []).map((c) => ({...c, j: Math.round((parse(c.date) - parse(TODAY)) / 864e5)})).filter((c) => c.j >= 0).sort((a, b) => a.j - b.j)[0];
+const mainCourse = () => { const L = (S.obj?.courses || []).map((c) => ({...c, j: Math.round((parse(c.date) - parse(TODAY)) / 864e5)})).filter((c) => c.j >= 0); return L.find((c) => c.principal) || L.sort((a, b) => a.j - b.j)[0]; };
 const nextCross = () => (S.obj?.cross || []).map((c) => ({...c, j: Math.round((parse(c.date) - parse(TODAY)) / 864e5)})).filter((c) => c.j >= 0).sort((a, b) => a.j - b.j)[0];
 const hrvRows = () => (S.hrv || []).filter((r) => r.lastNightAvg != null).sort((a, b) => (a.calendarDate < b.calendarDate ? -1 : 1)).map((r) => ({l: fmtD(r.calendarDate, {day: 'numeric', month: 'numeric'}), d: r.calendarDate, v: r.lastNightAvg, v2: r.trailing_7night_avg_ms ?? null}));
 const normSleep = (r) => r.woke ? {date: r.woke, min: r.asleep_min, score: r.score} : {date: r.calendarDate, min: r.durationInSeconds != null ? Math.round(r.durationInSeconds / 60) : null, score: r.overallSleepScore?.value ?? null};
@@ -246,7 +248,10 @@ function renderObjectifs() {
  const O = S.obj;
  if (!O) return;
  const nx = nextCross();
- $('#o-next').innerHTML = nx ? `<span class="lbl">Prochain cross</span><div style="margin-top:8px"><span class="big" style="font-size:64px;color:var(--lime)">J-${nx.j}</span></div><div class="mid" style="margin-top:8px">${esc(nx.nom)}</div><p class="note" style="margin-top:4px">${esc(fmtD(nx.date, {weekday: 'long', day: 'numeric', month: 'long'}))} · ${esc(nx.detail || '')}</p>` : '<p class="note">Aucun cross à venir.</p>';
+ const mc = mainCourse();
+ $('#o-next').innerHTML = mc ? `<span class="lbl">Objectif principal</span><div style="margin-top:8px"><span class="big" style="font-size:64px;color:var(--lime)">J-${mc.j}</span></div><div class="mid" style="margin-top:8px">${esc(mc.nom)}</div><p class="note" style="margin-top:4px">${esc(fmtD(mc.date, {weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'}))}${mc.detail ? ' · ' + esc(mc.detail) : ''}</p>` : nx ? `<span class="lbl">Prochain cross</span><div style="margin-top:8px"><span class="big" style="font-size:64px;color:var(--lime)">J-${nx.j}</span></div><div class="mid" style="margin-top:8px">${esc(nx.nom)}</div>` : '<p class="note">Aucun objectif à venir.</p>';
+ $('#o-courses').innerHTML = (O.courses || []).map((c) => { const j = Math.round((parse(c.date) - parse(TODAY)) / 864e5); return `<li style="${j < 0 ? 'opacity:.45' : ''}"><div class="row"><b>${esc(c.nom)}</b><span class="jj">${j < 0 ? 'passé' : 'J-' + j}</span></div><span class="note">${esc(c.role || '')}${c.role ? ' · ' : ''}${esc(fmtD(c.date, {day: 'numeric', month: 'long', year: 'numeric'}))}${c.detail ? ' · ' + esc(c.detail) : ''}</span></li>`; }).join('');
+ $('#o-bspp-note').textContent = O.epreuves_note || 'Date exacte des tests encore inconnue.';
  $('#o-cross').innerHTML = (O.cross || []).map((c) => { const j = Math.round((parse(c.date) - parse(TODAY)) / 864e5); return `<li style="${j < 0 ? 'opacity:.45' : ''}"><div class="row"><b>${esc(c.nom)}</b><span class="jj">${j < 0 ? 'passé' : 'J-' + j}</span></div><span class="note">${esc(fmtD(c.date, {day: 'numeric', month: 'long', year: 'numeric'}))} · ${esc(c.detail || '')}</span></li>`; }).join('');
  $('#o-bspp').innerHTML = (O.epreuves || []).map((e) => { const f = e.progression != null ? Math.max(0, Math.min(1, e.progression)) : null; return `<li><div class="row"><b>${esc(e.epreuve)}</b><span class="mut small">Objectif ${esc(e.objectif)}</span></div><div class="row"><span class="mid" style="font-size:20px">${esc(e.dernier)}</span><span class="note" style="text-align:right">${esc(e.quand || '')}</span></div>${f != null ? `<div class="bar"><b style="width:${(f * 100).toFixed(0)}%"></b></div>` : ''}</li>`; }).join('');
 }
